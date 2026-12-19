@@ -14,3 +14,9 @@ docs/plans/
 *.jsonl
 *.so
 *.pyc
+*.so.new
+.ruff_cache/
+.coverage
+build/
+dist/
+*.egg-info/
