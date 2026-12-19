@@ -1,4 +1,8 @@
-# X6200 paired receive monitor
+# X6200 receive monitor
+
+For three-way comparison keep the onboard FT8 app open on **Show: All**. The display filter is not advertised; CQ-only mode biases the results. A separate pinned `/ws/remote` viewer requests panel updates, never control. It skips initial replay and requires consecutive RX boundaries, continuous row IDs and the same UTC epoch and dial as the software pair. Missing X slots do not contribute to three-way totals. Displayed text is counted once per slot in 100–3000 Hz. This compares what the radio displays with two decoders of streamed audio, not three byte-identical inputs.
+
+The logger adds `onboard(started,epoch,matrix)` alongside `slots`. A missing row means unavailable, `[]` means a matched empty union. Each matrix message records X/W/D source letters and per-decoder [audio Hz, RX dB] values; D is estimated. The existing two-way reports still use `slots.hits`. Callsign history uses the matrix where available.
 
 Start with the [offline build](../README.md) and [WSJT-X 3.0.2 setup](PHASE.md). The paired monitor expects `vendor/stable/usr/bin/jt9` and `vendor/stable/usr/share/wsjtx/ALLCALL7.TXT`. Check `ldd vendor/stable/usr/bin/jt9` for missing runtime libraries. Use OpenX6X00 with secure TCI available, a synchronized host clock and the radio already receiving FT8 in DIGU/USB. The stream is 24 kHz mono audio, not raw I/Q.
 

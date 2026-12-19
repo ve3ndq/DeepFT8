@@ -36,23 +36,7 @@ def summarize(rows):
             level = row.get('snr', {}).get(text)
             if level is not None:
                 hits[-1].update(snr=level, estimated=source == 'D')
-            cq = _cq(text)
-            if cq is None:
-                continue
-            dial = int(row["dial"])
-            parity = int(row["epoch"]) // 15 % 2
-            key = (cq, dial, parity)
-            active[key] = [g for g in active[key] if row['epoch'] - g['last'] <= 120]
-            candidates = [g for g in active[key] if abs(hz - g['hz']) <= 5]
-            if not candidates:
-                g = dict(text=cq, hz=hz, dial=dial, parity=parity, last=int(row["epoch"]), trail=[])
-                groups.append(g)
-                active[key].append(g)
-            else:
-                g = min(candidates, key=lambda x: (abs(hz-x["hz"]), x["last"]))
-
-                g["last"] = int(row["epoch"])
-            g["trail"].append(source)
+            add_cq(active, groups, row, text, hz, source)
         slots.append(dict(epoch=row["epoch"], w=len(ws), d=len(ds), both=len(overlap), hits=hits))
     def seq_stats(trail):
         return dict(n=len(trail), w=len(trail)-trail.count('D'),
@@ -73,3 +57,22 @@ def _hits(items):
         if 100 <= freq <= 3000:
             result.setdefault(_payload(text), freq)
     return result
+
+def add_cq(active, groups, row, text, hz, source):
+    cq = _cq(text)
+    if cq is None:
+        return
+    dial = int(row["dial"])
+    parity = int(row["epoch"]) // 15 % 2
+    key = (cq, dial, parity)
+    active[key] = [g for g in active[key] if row['epoch'] - g['last'] <= 120]
+    candidates = [g for g in active[key] if abs(hz - g['hz']) <= 5]
+    if not candidates:
+        g = dict(text=cq, hz=hz, dial=dial, parity=parity, last=int(row["epoch"]), trail=[])
+        groups.append(g)
+        active[key].append(g)
+    else:
+        g = min(candidates, key=lambda x: (abs(hz-x["hz"]), x["last"]))
+
+        g["last"] = int(row["epoch"])
+    g["trail"].append(source)

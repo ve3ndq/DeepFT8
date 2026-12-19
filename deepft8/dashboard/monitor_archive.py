@@ -23,6 +23,9 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS slots(
             started INTEGER, epoch INTEGER, dial INTEGER, w INTEGER, d INTEGER,
             both INTEGER, hits TEXT, PRIMARY KEY(started,epoch));
+        CREATE TABLE IF NOT EXISTS onboard(
+            started INTEGER, epoch INTEGER, matrix TEXT NOT NULL,
+            PRIMARY KEY(started,epoch));
         CREATE TABLE IF NOT EXISTS cq_versions(
             started INTEGER, first_seen INTEGER, details TEXT,
             PRIMARY KEY(started,details));
@@ -37,6 +40,8 @@ def encode(obj):
 def save(db, data):
     started, now = data['started'], data['now']
     stats = {k:v for k,v in data.items() if k not in ('recent','cqs','now')}
+    if 'three' in stats:
+        stats['three'] = {k:v for k,v in stats['three'].items() if k != 'groups'}
     encoded = encode(stats)
     with db:
         old = db.execute('SELECT stats FROM snapshots WHERE started=? ORDER BY observed DESC LIMIT 1',
@@ -55,6 +60,13 @@ def save(db, data):
                 db.execute('INSERT INTO slots VALUES (?,?,?,?,?,?,?)', entry)
             elif entry != prior:
                 raise ValueError('Conflicting slot')
+            if 'matrix' in row:
+                matrix = encode(row['matrix'])
+                stored = db.execute('SELECT matrix FROM onboard WHERE started=? AND epoch=?', entry[:2]).fetchone()
+                if stored is None:
+                    db.execute('INSERT INTO onboard VALUES (?,?,?)', (*entry[:2], matrix))
+                elif stored != (matrix,):
+                    raise ValueError('Conflicting onboard slot')
         if old != (encoded,):
             db.executemany('INSERT OR IGNORE INTO cq_versions VALUES (?,?,?)',
                            ((started,now,encode(cq)) for cq in data['cqs']))

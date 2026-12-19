@@ -11,6 +11,7 @@ import time
 import aiohttp
 from aiohttp import web
 import numpy as np
+from . import onboard
 from deepft8.x6200 import listen
 from deepft8.decoder import refine
 from deepft8.decoder import reception
@@ -76,12 +77,13 @@ async def pair(epoch, audio, dial):
     w, ws = checked(results[0])
     rounds, ds = checked(results[1])
     d = sum(rounds, [])
-    for f, t, msg in d:
-        if msg not in snr:
-            snr[msg] = await asyncio.to_thread(reception.estimate, x, f, t, msg)
+    def estimates():
+        return {msg: reception.estimate(x, f, t, msg) for f, t, msg in d}
+    deep_snr = await asyncio.to_thread(estimates)
+    snr = deep_snr | snr
     def clean(hits):
         return [[float(f), float(t), m] for f, t, m in hits]
-    return dict(epoch=epoch, dial=dial, w=clean(w), d=clean(d), snr=snr,
+    return dict(epoch=epoch, dial=dial, w=clean(w), d=clean(d), snr=snr, deep_snr=deep_snr,
                 ws=ws, ds=ds, sha256=hashlib.sha256(x).hexdigest())
 
 
@@ -94,6 +96,7 @@ class Monitor:
         self.errors = self.dropped = self.last_offer = 0
         self.tx_gap = False
         self.dial = None
+        self.feed = onboard.Feed()
         self.cache = {}
         self.lock = asyncio.Lock()
 
@@ -186,6 +189,9 @@ class Monitor:
             try:
                 row = await pair(*item)
                 row['lag'] = round(time.time()-row['epoch']-15, 3)
+                row['x'] = self.feed.take(row['epoch'], row['dial'])
+                if row['x'] is not None:
+                    row['matrix'] = onboard.matrix(row)
                 self.history.append(row)
                 print(row['epoch'], len(row['w']), len(row['d']), row['lag'], flush=True)
             except Exception as exc:
@@ -195,7 +201,6 @@ class Monitor:
                 self.queue.task_done()
 
     async def api(self, request):
-        from deepft8.dashboard.cqstats import summarize
         value = request.query.get('minutes', '0')
         if value not in ('0', '15', '60'):
             raise web.HTTPBadRequest()
@@ -206,8 +211,8 @@ class Monitor:
             key = (last.get('epoch'), cutoff//15)
             if self.cache.get(value, (None,))[0] != key:
                 rows = [r for r in self.history if r['epoch']+15 > cutoff]
-                self.cache[value] = key, await asyncio.to_thread(summarize, rows)
-            payload = dict(self.cache[value][1], now=now, started=self.started,
+                self.cache[value] = key, await asyncio.to_thread(onboard.summarize, rows)
+            payload = dict(self.cache[value][1], now=now, started=self.started, onboard=self.feed.status,
                            last=last.get('epoch'), dial=self.dial, status=self.status,
                            errors=self.errors, dropped=self.dropped, queue=self.queue.qsize(),
                            ws=last.get('ws'), ds=last.get('ds'), lag=last.get('lag'))
@@ -215,6 +220,7 @@ class Monitor:
 
     async def run(self, app):
         tasks = [asyncio.create_task(fn()) for fn in (self.receive, self.decode)]
+        radio_feed = asyncio.create_task(self.feed.run())
         def failed(task):
             if not task.cancelled() and task.exception() is not None:
                 self.status = 'Worker failed · stopped'
@@ -226,9 +232,10 @@ class Monitor:
         try:
             yield
         finally:
+            radio_feed.cancel()
             for task in tasks:
                 task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(radio_feed, *tasks, return_exceptions=True)
 
 
 def application():

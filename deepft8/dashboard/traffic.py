@@ -36,9 +36,10 @@ def search(call, offset, until):
             until = db.execute('SELECT coalesce(max(rowid),0) FROM slots').fetchone()[0]
         # Materialize only matching slots before parsing so the logger isn't held
         # behind a read transaction while Python inspects the individual hits.
-        slots = db.execute('''SELECT epoch,dial,hits FROM slots
-                              WHERE rowid <= ? AND instr(hits, ?) > 0
-                              ORDER BY epoch DESC, rowid DESC''', (until, call)).fetchall()
+        slots = db.execute('''SELECT s.epoch,s.dial,coalesce(o.matrix,s.hits) FROM slots s
+                              LEFT JOIN onboard o USING(started,epoch)
+                              WHERE s.rowid <= ? AND instr(coalesce(o.matrix,s.hits), ?) > 0
+                              ORDER BY s.epoch DESC, s.rowid DESC''', (until, call)).fetchall()
     for epoch, dial, hits in slots:
         for hit in json.loads(hits):
             if sender(hit['text']) != call:
