@@ -69,12 +69,12 @@ def test_pair(monkeypatch):
     with wave.open(str(path)) as wav:
         audio = wav.readframes(wav.getnframes())
     hashes = []
-    def check(x, *, snr=None):
+    def check(x, *, snr=None, original=None):
         hashes.append(hashlib.sha256(x).hexdigest())
         assert not x.flags.writeable
         return []
     monkeypatch.setattr(monitor.tracking, 'stable', check)
-    monkeypatch.setattr(monitor.refine, 'decode', check)
+    monkeypatch.setattr(monitor.integrity, 'baseline', check)
     row = asyncio.run(monitor.pair(1797460500, audio, 14074000))
     assert row['sha256'] == hashlib.sha256(bench.prepare(path)).hexdigest()
     assert hashes == [row['sha256']]*2

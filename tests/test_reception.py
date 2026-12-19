@@ -34,7 +34,11 @@ def test_pair_to_detail(monkeypatch):
         return [(500,.5,'CQ W1ABC FN20'),(800,.5,'K1ABC W9XYZ -17')]
     monkeypatch.setattr(monitor, 'prepare', lambda _: x)
     monkeypatch.setattr(monitor.tracking, 'stable', reference)
-    monkeypatch.setattr(monitor.refine, 'decode', lambda _: [[(801,.5,'K1ABC W9XYZ -17'), (1250,.5,waveform.Frame(text, deep.encode(text)))]])
+    def baseline(_, *, original):
+        hits = [(801, .5, 'K1ABC W9XYZ -17'), (1250, .5, waveform.Frame(text, deep.encode(text)))]
+        original.update((hit[2], hit) for hit in hits)
+        return hits
+    monkeypatch.setattr(monitor.integrity, 'baseline', baseline)
     row = asyncio.run(monitor.pair(15,b'',14074000))
     w,b,d = cqstats.summarize([row])['recent'][0]['hits']
     assert w['snr'] == 0 and b['snr'] == 3 and b['hz'] == 800

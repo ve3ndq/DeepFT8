@@ -73,7 +73,7 @@ def test_capture(tmp_path):
 
 def test_retry_failure_preserves_pair(monkeypatch):
     monkeypatch.setattr(monitor, 'prepare', lambda _: np.zeros(180000, dtype='<i2'))
-    monkeypatch.setattr(monitor.refine, 'decode', lambda _: [[]])
+    monkeypatch.setattr(monitor.integrity, 'baseline', lambda _, **kwargs: [])
     monkeypatch.setattr(monitor.tracking, 'stable', lambda x, snr: [])
     monkeypatch.setattr(monitor.trial, 'recover', lambda *_: 1/0)
     result = asyncio.run(monitor.pair(15, b'', 14074000))

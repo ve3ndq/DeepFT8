@@ -48,7 +48,7 @@ from deepft8.decoder import waveform
 from deepft8.decoder import peel
 
 
-def recover(x,limit=80):
+def recover(x,limit=80, *, verify=None, original=None):
     options=[]
     for n,cap in [(0,limit),(-12000,limit//2),(12000,limit//3)]:
         y=shifted(np.asarray(x,dtype=np.float32),n)
@@ -77,7 +77,8 @@ def recover(x,limit=80):
             text=deep.joint(score)
             if not text and not cq:
                 text=deep.joint(tracking.metrics(z)) or trellis.turbo(z)
-            if not text:
+            ordered = not text
+            if ordered:
                 text=trellis.osd(llr.ravel())
             if not text or (cq and not text.startswith('CQ ')):
                 continue
@@ -85,11 +86,15 @@ def recover(x,limit=80):
             idx=deep.DATA[10:]
             # Leave the optional CQ prior and synchronization tones out.
             if (abs(z[idx]).argmax(axis=1)==frame.tones[idx]).sum()>=21:
+                if original is not None:
+                    original.setdefault(text, (f,t,frame))
+                if ordered and verify is not None and not verify('recover', z, frame, cq):
+                    continue
                 found.setdefault(text,(f,t,frame))
     return list(found.values())
 
 
-def decode(x):
+def decode(x, *, verify=None, original=None):
     residual=x
     seen=set()
     result=[]
@@ -103,7 +108,16 @@ def decode(x):
         residual,accepted=peel.subtract(residual,fresh)
         if not accepted:
             break
-    for hits in (discovery.rescue(residual,40),recover(residual)):
+    # Both late searches see the same immutable residual. Keep their first
+    # raw hits separately so filtering cannot alter the D3 comparison.
+    raw, edge = ({}, {}) if original is not None else (None, None)
+    late = (discovery.rescue(residual,40,verify=verify,original=raw),
+            recover(residual,verify=verify,original=edge))
+    if original is not None:
+        for hit in sum(result, []) + list(raw.values()) + list(edge.values()):
+            if 100 <= hit[0] <= 3000:
+                original.setdefault(hit[2], hit)
+    for hits in late:
         result.append([h for h in hits if h[2] not in seen and 100<=h[0]<=3000])
         seen.update(h[2] for h in result[-1])
     return result

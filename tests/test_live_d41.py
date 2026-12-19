@@ -1,0 +1,41 @@
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+
+from deepft8.dashboard import monitor, trial
+from deepft8.decoder import bench, integrity, tracking
+from deepft8.research import controls
+
+
+def test_verified_matrix_not_superset():
+    row = dict(x=[], w=[], d=[[400, .5, 'CQ K1ABC FN42']],
+               trial=dict(version='D4.1', verified=[], extra=[[600, .4, 'CQ W1ABC EM20']], levels={}))
+    assert [h['source'] for h in trial.matrix(row)] == ['D', 'E']
+    html = Path(monitor.__file__).with_name('monitor.html').read_text()
+    assert 'D4.1' in html and 'h.version' in html
+
+
+def test_live_rejects_known_false_but_keeps_d3(monkeypatch):
+    path = Path('data/d4-sprint-controls.jsonl')
+    if not path.exists():
+        pytest.skip('private controls')
+    row = json.loads(path.read_text().splitlines()[151])
+    x = controls.scramble(bench.prepare(row['path']), row['seed'])
+    monkeypatch.setattr(monitor, 'prepare', lambda _: x)
+    monkeypatch.setattr(tracking, 'stable', lambda x, snr: [])
+    pair = asyncio.run(monitor.pair(15, b'', 14074000))
+    assert pair['d'] == row['d']
+    assert pair['trial']['version'] == 'D4.1'
+    assert pair['trial']['verified'] == pair['trial']['extra'] == []
+
+
+def test_shared_pass_matches_standalone():
+    path = Path('vendor/ft8_lib/test/wav/20m_busy/test_07.wav')
+    x = bench.prepare(path)
+    raw = {}
+    verified = integrity.baseline(x, original=raw)
+    from deepft8.decoder import refine
+    assert list(raw.values()) == sum(refine.decode(x), [])
+    assert verified == integrity.decode(x)[0]

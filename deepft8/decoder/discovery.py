@@ -57,7 +57,7 @@ def supports(z,text):
     return np.count_nonzero(energy.argmax(axis=1)==tones[idx])>=21
 
 
-def rescue(x,limit=48):
+def rescue(x,limit=48, *, verify=None, original=None):
     # Include transmissions crossing either edge of the full-frame search.
     # Zero padding, never wrapping, to avoid inventing adjacent-slot evidence.
     from deepft8.decoder.trellis import metrics,osd,turbo
@@ -91,9 +91,16 @@ def rescue(x,limit=48):
             text=deep.joint(score)
             if not text and not cq:
                 text=turbo(z)
-            if not text:
+            ordered = not text
+            if ordered:
                 text=osd(llr.ravel())
             if supports(z,text) and (not cq or text.startswith('CQ ')):
+                if original is not None:
+                    original.setdefault(text, (f,t,text))
+                if ordered and verify is not None:
+                    from deepft8.decoder import waveform
+                    if not verify('rescue', z, waveform.decoded(text), cq):
+                        continue
                 found.setdefault(text,(f,t,text))
     return list(found.values())
 

@@ -14,7 +14,7 @@ from aiohttp import web
 import numpy as np
 from . import onboard, trial, monitor_archive
 from deepft8.x6200 import listen
-from deepft8.decoder import refine
+from deepft8.decoder import integrity
 from deepft8.decoder import reception
 from deepft8.x6200 import rx
 from deepft8.decoder import tracking
@@ -70,29 +70,36 @@ async def pair(epoch, audio, dial):
     holdout = secrets.randbelow(4) == 0
     x = await asyncio.to_thread(prepare, audio)
     snr = {}
-    jobs = [asyncio.to_thread(timed, fn, x) for fn in (partial(tracking.stable, snr=snr), refine.decode)]
+    original = {}
+    jobs = [asyncio.to_thread(timed, fn, x) for fn in (
+        partial(tracking.stable, snr=snr), partial(integrity.baseline, original=original))]
     results = await asyncio.gather(*jobs, return_exceptions=True)
     def checked(result):
         if isinstance(result, BaseException):
             raise result
         return result
     w, ws = checked(results[0])
-    rounds, ds = checked(results[1])
-    d = sum(rounds, [])
+    verified, ds = checked(results[1])
+    d = list(original.values())
     def estimates():
         return {msg: reception.estimate(x, f, t, msg) for f, t, msg in d}
     # Share D3 work, never reference callsigns. Overlap independent SNR work.
     deep_snr, experiment = await asyncio.gather(
-        asyncio.to_thread(estimates), asyncio.to_thread(trial.recover, x, d),
+        asyncio.to_thread(estimates), asyncio.to_thread(trial.recover, x, verified),
         return_exceptions=True)
     if isinstance(deep_snr, BaseException):
         raise deep_snr
     if isinstance(experiment, BaseException):
-        print('D4 excluded', type(experiment).__name__, flush=True)
+        print('D4.1 excluded', type(experiment).__name__, flush=True)
         experiment = None
     snr = deep_snr | snr
     def clean(hits):
         return [[float(f), float(t), m] for f, t, m in hits]
+    if experiment is not None:
+        experiment.update(version='D4.1', verified=clean(verified))
+        for f, t, msg in verified:
+            if original.get(msg) != (f, t, msg):
+                experiment['levels'][msg] = reception.estimate(x, f, t, msg)
     return dict(epoch=epoch, dial=dial, w=clean(w), d=clean(d), snr=snr, deep_snr=deep_snr,
                 trial=experiment, _pcm=x, _holdout=holdout,
                 ws=ws, ds=ds, sha256=hashlib.sha256(x).hexdigest())
@@ -239,7 +246,7 @@ class Monitor:
             if self.cache.get(value, (None,))[0] != key:
                 rows = [r for r in self.history if r['epoch']+15 > cutoff]
                 self.cache[value] = key, await asyncio.to_thread(onboard.summarize, rows)
-            payload = dict(self.cache[value][1], now=now, started=self.started, onboard=self.feed.status,
+            payload = dict(self.cache[value][1], now=now, decoder='D4.1', started=self.started, onboard=self.feed.status,
                            captureErrors=self.capture_errors,
                            last=last.get('epoch'), dial=self.dial, status=self.status,
                            errors=self.errors, dropped=self.dropped, queue=self.queue.qsize(),

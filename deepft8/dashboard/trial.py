@@ -55,13 +55,15 @@ def reconcile(hits):
 def matrix(row):
     from .onboard import matrix as original
     hits = original(dict(row, x=row.get('x') or []))
+    trial = row['trial']
     for h in hits:
-        if 'D' in h['values']:
+        if 'version' not in trial and 'D' in h['values']:
             h['values']['E'] = h['values']['D']
             h['source'] += 'E'
     known = {h['text']: h for h in hits}
-    for hz, _, text in row['trial']['extra']:
-        level = row['trial']['levels'].get(text)
+    verified = trial['verified'] if 'version' in trial else []
+    for text, hz in cqstats._hits(verified + trial['extra']).items():
+        level = trial['levels'].get(text, row.get('deep_snr', {}).get(text))
         if text not in known:
             known[text] = dict(text=text, hz=hz, snr=level, source='', values={})
             hits.append(known[text])
@@ -69,7 +71,11 @@ def matrix(row):
         if 'E' not in h['source']:
             h['values']['E'] = (hz, level)
             h['source'] += 'E'
-    return sorted(reconcile(hits), key=lambda h: (h['hz'], h['text']))
+    hits = reconcile(hits)
+    for h in hits:
+        if 'E' in h['source']:
+            h['version'] = trial.get('version', 'D4')
+    return sorted(hits, key=lambda h: (h['hz'], h['text']))
 
 
 def record(row):
@@ -193,12 +199,14 @@ def report(db, started):
             aliases += 'alias' in h
             if 'W' in s and 'D' not in s:
                 misses += 1
-                remaining += 'E' not in s
                 hz, snr = h['values']['W']
                 near = any(o is not h and abs(o['hz'] - hz) <= 10 for o in item['matrix'])
                 category = ('resolution' if '<' in h['text'] else 'nearby signal' if near else
                             'weak (WSJT-X <= -18 dB)' if snr is not None and snr <= -18 else 'other')
                 categories[category] += 1
+            remaining += 'W' in s and 'E' not in s
+            if reserved and 'D' in s and 'E' not in s:
+                gain -= 1
             if reserved and 'E' in s and 'D' not in s:
                 gain += 1
                 verified += any(k in s and abs(h['values'][k][0] - h['values']['E'][0]) <= 4 for k in 'XW')
