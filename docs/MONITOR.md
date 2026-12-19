@@ -29,6 +29,12 @@ Run `python3 -m deepft8.dashboard.archive_report` for a read-only SQLite integri
 
 For resolved CQ messages heard by only one decoder, `shared_nearby` means both decoders heard the identical message at least once within 120 seconds on the same alternating-slot phase, dial and session, within 5 Hz. `bracketed` requires both decoders to hear it exactly 30 seconds before **and** after. These checks use detailed rows only and do not feed information back to either decoder.
 
+## Callsign history
+
+Enter a transmitting callsign and select **Search archive**. This reads the local SQLite archive across all sessions, not the time window or the recent CQ list. Results are newest first, 50 per page. Submit again to include newly logged slots. The archive can lag the live view by a few seconds.
+
+Search matches the exact sender in structured FT8 messages, including directed CQs and resolved bracketed calls. Include portable suffixes such as `/P`. Messages addressed to the station, unresolved sender hashes and periods with only aggregate totals are not attributable to that sender. Free text may be ambiguous. The read-only endpoint is `GET /api/traffic?call=K1ABC`; pass `offset` and the returned `until` for stable paging. Anyone with dashboard access can search the archive. Keep it on a trusted network.
+
 ## Reading the comparison
 
 Selected slot detail shows local RX SNR in dB relative to 2,500 Hz of noise. Shared and WSJT-X-only rows use the WSJT-X report. For DeepFT8-only hits, ≈ marks an estimate from the original audio using the decoded tone sequence and nearby noise bins. Overlapping stations and fading can bias this estimate. A dash indicates insufficient information. Numbers in the message itself are not the local reading. New archived hits include `snr` and `estimated` when available; older records are unchanged.

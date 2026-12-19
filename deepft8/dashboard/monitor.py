@@ -232,7 +232,7 @@ class Monitor:
 
 
 def application():
-    from deepft8.dashboard import cqstats
+    from deepft8.dashboard import cqstats, traffic
     monitor = Monitor()
     html = Path(__file__).with_name('monitor.html').read_text()
     async def index(request):
@@ -242,6 +242,7 @@ def application():
     app = web.Application()
     app.router.add_get('/', index)
     app.router.add_get('/api', monitor.api)
+    app.router.add_get('/api/traffic', traffic.handler())
     app.cleanup_ctx.append(monitor.run)
     return app
 

@@ -1,12 +1,33 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>OpenBridge · FT8 comparison</title><style>
 :root{color-scheme:dark;--bg:#090e18;--panel:#111a29;--line:#243248;--muted:#8191a8;--text:#e6edf6;--cyan:#52d5e8;--green:#48d597;--amber:#f4bd62;--red:#ff7183;--blue:#73a8ff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#162942,var(--bg) 55%);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1440px;margin:auto;padding:26px clamp(14px,3vw,38px) 48px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:13px}.logo{width:38px;height:38px;border:1px solid #28546a;border-radius:11px;display:grid;place-items:center;color:var(--cyan);font-weight:800;background:#102635}.eyebrow,.label{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);font-weight:700}h1{font-size:20px;letter-spacing:-.025em;margin:0}.sub{color:var(--muted);font-size:12px}.state{border:1px solid var(--line);background:#101827;padding:7px 11px;border-radius:99px;font-size:12px;display:flex;align-items:center;gap:8px}.dot{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px currentColor}.state.live .dot{background:var(--green)}.state.offline .dot{background:var(--red)}.state.stale .dot{background:var(--amber)}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 16px;flex-wrap:wrap}.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}select,input{border:1px solid var(--line);background:#111a29;color:var(--text);border-radius:8px;padding:9px 11px;font:inherit;outline:none}input{width:min(280px,70vw)}select:focus,input:focus{border-color:var(--cyan)}.updated{font-size:12px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.card,.panel{background:linear-gradient(145deg,rgba(20,31,48,.97),rgba(13,21,34,.97));border:1px solid var(--line);border-radius:12px}.card{padding:15px 16px;min-height:90px}.label{font-size:10px}.metric{font-size:26px;font-weight:700;letter-spacing:-.04em;margin-top:7px}.metric small{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0}.cyan{color:var(--cyan)}.green{color:var(--green)}.amber{color:var(--amber)}.red{color:var(--red)}.panels{display:grid;grid-template-columns:1.12fr .88fr;gap:12px;margin-top:12px}.panel{padding:17px;min-width:0}.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:13px}.panel h2{font-size:14px;margin:0}.hint{font-size:11px;color:var(--muted)}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;color:var(--muted);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:9px 8px;border-bottom:1px solid #1d2a3d;white-space:nowrap}tbody tr:last-child td{border-bottom:0}.trail{font-family:ui-monospace,SFMono-Regular,monospace;letter-spacing:2px;font-weight:700}.tW{color:var(--blue)}.tD{color:var(--amber)}.tB{color:var(--green)}.bar{height:5px;border-radius:10px;background:#253247;min-width:70px;overflow:hidden}.bar>i{height:100%;display:block;background:linear-gradient(90deg,var(--blue),var(--green));border-radius:inherit}.row-button{cursor:pointer}.row-button:hover,.row-button[aria-selected=true]{background:#19263a}.recent-layout{display:grid;grid-template-columns:1fr 1fr;gap:12px}.slot{cursor:pointer}.hits{display:flex;flex-direction:column;gap:7px}.hit{border:1px solid #26364d;border-radius:8px;padding:9px 10px;background:#0c1421}.hit .freq{float:right;color:var(--muted);font-variant-numeric:tabular-nums}.badge{display:inline-block;border-radius:4px;padding:1px 5px;margin-right:7px;font-size:10px;font-weight:800}.badge.W{color:var(--blue);background:#203252}.badge.D{color:var(--amber);background:#3b3020}.badge.B{color:var(--green);background:#17362e}.empty{color:var(--muted);text-align:center;padding:28px 10px}.foot{margin-top:14px;color:var(--muted);font-size:11px}.source{display:flex;gap:10px;align-items:center}.key{font:700 10px ui-monospace,monospace}.repeat-note{color:var(--muted);font-size:11px;margin:-3px 0 10px}.hide{display:none!important}@media(max-width:1000px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.panels{grid-template-columns:1fr}}@media(max-width:560px){main{padding:18px 12px 34px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{padding:12px;min-height:80px}.metric{font-size:23px}.recent-layout{grid-template-columns:1fr}.top{align-items:flex-start}.state{font-size:11px}.panel{padding:13px}.hint{display:none}}
+#traffic button{font:inherit;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:#182639;color:var(--text);cursor:pointer}
+#traffic button[type=submit]{background:var(--cyan);color:var(--bg)}
+#traffic button:disabled{opacity:.45;cursor:default}
+#traffic .controls{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+#traffic td{white-space:nowrap;font-variant-numeric:tabular-nums}
+#traffic td:nth-child(2){font-weight:600}
+#trafficStatus{display:inline}
+#traffic [hidden]{display:none}
 </style></head><body><main><header class="top"><div class="brand"><div class="logo" aria-hidden="true">OB</div><div><div class="eyebrow">OpenBridge / field monitor</div><h1>FT8 decoder comparison</h1><div class="sub">X6200 · receive only · WSJT-X MT vs DeepFT8 D3</div></div></div><div id="state" class="state stale" role="status" aria-live="polite"><i class="dot"></i><span id="stateText">Connecting…</span></div></header>
 <div class="toolbar"><div class="controls"><label class="label" for="minutes">Window</label><select id="minutes" aria-label="Time window"><option value="0">Full session · max 24h</option><option value="15">Last 15 min</option><option value="60">Last 60 min</option></select><input id="search" type="search" placeholder="Filter CQ text or dial…" aria-label="Search CQ text or dial"></div><div id="updated" class="updated">Waiting for first sample</div></div>
 <section class="grid" aria-label="Running comparison statistics"><article class="card"><div class="label">Paired slots</div><div class="metric cyan" id="slots">—</div></article><article class="card"><div class="label">DeepFT8 wins</div><div class="metric amber" id="wins">—</div></article><article class="card"><div class="label">Ties</div><div class="metric" id="ties">—</div></article><article class="card"><div class="label">WSJT-X wins</div><div class="metric" id="losses">—</div></article><article class="card"><div class="label">WSJT-X only</div><div class="metric" id="wOnly">—</div></article><article class="card"><div class="label">DeepFT8 only</div><div class="metric" id="dOnly">—</div></article></section>
 <section class="panel" style="margin-top:12px">
   <div class="panel-head"><h2>Decoder coverage</h2><span class="hint" id="shared"></span></div>
   <div id="coverage"></div>
+</section>
+<section id="traffic" class="panel" style="margin-top:12px">
+  <div class="panel-head"><h2>Callsign history</h2><span class="hint">All logged sessions · sent by station · newest first</span></div>
+  <form id="trafficForm" class="controls">
+    <label for="call" class="label">From</label>
+    <input id="call" required maxlength="16" placeholder="Enter callsign" autocomplete="off" spellcheck="false" style="text-transform:uppercase">
+    <button type="submit">Search archive</button><button type="reset">Clear</button>
+    <span class="hint" id="trafficStatus" role="status"></span>
+  </form>
+  <div id="trafficResults" hidden>
+    <div class="table-wrap" style="margin:12px 0;max-height:420px"><table><thead><tr><th>Date / UTC</th><th>Message</th><th>RX SNR</th><th>Audio</th><th>Dial</th><th>Decoded by</th></tr></thead><tbody id="trafficRows"></tbody></table></div>
+    <div class="controls"><button id="newer">Newer</button><button id="older">Older</button><span class="hint">≈ estimated · — unavailable</span></div>
+  </div>
 </section>
 <div class="panels"><section class="panel"><div class="panel-head"><h2>Repeated CQ consistency</h2><span id="cqCount" class="hint">Latest 150 groups</span></div>
 <p class="repeat-note">Matching CQ text, dial and slot parity · within 5 Hz · up to 120 s apart. W = WSJT-X only, D = DeepFT8 only, B = both. Coverage includes B for each decoder. Only CQs heard by at least one decoder count.</p>
@@ -15,7 +36,54 @@
 <section class="panel" style="margin-top:12px"><div class="panel-head"><h2>Recent paired slots</h2><span class="hint">Newest first · select a slot to inspect its decoded hits</span></div><div class="recent-layout"><div class="table-wrap"><table><thead><tr><th>UTC slot</th><th>W</th><th>D</th><th>Both</th><th>Hits</th></tr></thead><tbody id="recentRows"></tbody></table><div id="recentEmpty" class="empty">No paired slots in this window.</div></div><div><div class="label" style="margin:3px 0 10px">Selected slot detail · RX SNR</div>
 <div style="color:var(--muted);font-size:12px;margin-bottom:10px">Local signal-to-noise ratio · WSJT-X or ≈ DeepFT8 estimate (2,500 Hz)</div>
 <div id="details" class="hits"><div class="empty">Select a recent slot.</div></div></div></div></section><div class="foot">Times are UTC. Refreshes every 3 seconds. Filter changes redraw the buffered sample; they do not reconnect.</div></main><script>
-(()=>{'use strict';const $=id=>document.getElementById(id);let data=null,selected=null,requestSeq=0;const fmtTime=s=>s==null?'—':new Date(s*1000).toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' UTC';const ago=s=>{if(s==null)return'—';const n=Math.max(0,Math.floor(Date.now()/1000-s));return n<60?n+'s ago':Math.floor(n/60)+'m '+n%60+'s ago'};const num=v=>Number.isFinite(Number(v))?Number(v).toLocaleString():'—';function set(id,v){$(id).textContent=v}function render(){if(!data)return;
+(()=>{'use strict';const $=id=>document.getElementById(id);
+let trafficSeq = 0;
+async function showTraffic(call, offset=0, until=null) {
+  const seq = ++trafficSeq;
+  const params = new URLSearchParams({call, offset});
+  if (until !== null) params.set('until', until);
+  $('trafficResults').hidden = true;
+  $('trafficRows').replaceChildren();
+  set('trafficStatus', 'Searching…');
+  try {
+    const response = await fetch(`/api/traffic?${params}`, {cache:'no-store'});
+    if (!response.ok) throw new Error(({400:'Enter a valid callsign.',429:'Search busy. Try again.'})[response.status] || 'Archive unavailable.');
+    const page = await response.json();
+    if (seq !== trafficSeq) return;
+    const end = offset + page.rows.length;
+    set('trafficStatus', page.total ? `${page.call} · ${offset+1}–${end} of ${num(page.total)} transmissions` : `No logged transmissions from ${page.call}.`);
+    for (const h of page.rows) {
+      const tr = document.createElement('tr');
+      const when = new Date(h.epoch*1000).toISOString().slice(0,19).replace('T',' ');
+      const snr = Number.isFinite(h.snr) ? `${h.estimated?'≈':''}${h.snr>0?'+':''}${h.snr} dB` : '—';
+      for (const value of [when,h.text,snr,`${num(h.hz)} Hz`,h.dial ? `${(h.dial/1e6).toFixed(6)} MHz` : '—',({B:'Both',W:'WSJT-X',D:'DeepFT8'})[h.source]]) {
+        const td = tr.insertCell();
+        td.textContent = value;
+      }
+      tr.lastChild.className = ({B:'green',W:'cyan',D:'amber'})[h.source];
+      $('trafficRows').append(tr);
+    }
+    $('newer').disabled = !offset;
+    $('older').disabled = end >= page.total;
+    $('newer').onclick = () => showTraffic(page.call, Math.max(0,offset-50), page.until);
+    $('older').onclick = () => showTraffic(page.call,end,page.until);
+    $('trafficResults').hidden = !page.rows.length;
+    $('trafficRows').closest('.table-wrap').scrollTop = 0;
+  } catch (error) {
+    if (seq === trafficSeq) set('trafficStatus',error.message);
+  }
+}
+$('trafficForm').addEventListener('submit',event => {
+  event.preventDefault();
+  showTraffic($('call').value.trim().toUpperCase());
+});
+$('trafficForm').addEventListener('reset',() => {
+  ++trafficSeq;
+  $('trafficResults').hidden = true;
+  $('trafficRows').replaceChildren();
+  set('trafficStatus','');
+});
+let data=null,selected=null,requestSeq=0;const fmtTime=s=>s==null?'—':new Date(s*1000).toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' UTC';const ago=s=>{if(s==null)return'—';const n=Math.max(0,Math.floor(Date.now()/1000-s));return n<60?n+'s ago':Math.floor(n/60)+'m '+n%60+'s ago'};const num=v=>Number.isFinite(Number(v))?Number(v).toLocaleString():'—';function set(id,v){$(id).textContent=v}function render(){if(!data)return;
 const repeat=data.repeat;
 set('shared',`${num(data.both)} shared messages · ${num(repeat.n)} repeat CQ observations`);
 $('coverage').replaceChildren();
