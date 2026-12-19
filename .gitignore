@@ -1,0 +1,16 @@
+data/
+vendor/
+__pycache__/
+.venv/
+.hermes/
+.pytest_cache/
+.env*
+station_local.py
+station_private.py
+docs/plans/
+*.wav
+*.log
+*.sqlite*
+*.jsonl
+*.so
+*.pyc
