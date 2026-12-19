@@ -23,6 +23,9 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS slots(
             started INTEGER, epoch INTEGER, dial INTEGER, w INTEGER, d INTEGER,
             both INTEGER, hits TEXT, PRIMARY KEY(started,epoch));
+        CREATE TABLE IF NOT EXISTS experiments(
+            started INTEGER, epoch INTEGER, details TEXT NOT NULL,
+            PRIMARY KEY(started,epoch));
         CREATE TABLE IF NOT EXISTS onboard(
             started INTEGER, epoch INTEGER, matrix TEXT NOT NULL,
             PRIMARY KEY(started,epoch));
@@ -42,6 +45,8 @@ def save(db, data):
     stats = {k:v for k,v in data.items() if k not in ('recent','cqs','now')}
     if 'three' in stats:
         stats['three'] = {k:v for k,v in stats['three'].items() if k != 'groups'}
+    if 'four' in stats:
+        stats['four'] = {k:v for k,v in stats['four'].items() if k != 'groups'}
     encoded = encode(stats)
     with db:
         old = db.execute('SELECT stats FROM snapshots WHERE started=? ORDER BY observed DESC LIMIT 1',
@@ -60,6 +65,13 @@ def save(db, data):
                 db.execute('INSERT INTO slots VALUES (?,?,?,?,?,?,?)', entry)
             elif entry != prior:
                 raise ValueError('Conflicting slot')
+            if 'trial' in row:
+                details = encode(row['trial'])
+                saved = db.execute('SELECT details FROM experiments WHERE started=? AND epoch=?', entry[:2]).fetchone()
+                if saved is None:
+                    db.execute('INSERT INTO experiments VALUES (?,?,?)', (*entry[:2], details))
+                elif saved != (details,):
+                    raise ValueError('Conflicting D4 trial')
             if 'matrix' in row:
                 matrix = encode(row['matrix'])
                 stored = db.execute('SELECT matrix FROM onboard WHERE started=? AND epoch=?', entry[:2]).fetchone()

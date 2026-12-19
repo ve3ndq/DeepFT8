@@ -1,7 +1,8 @@
-"""Transient, read-only FT8 comparison. Never archive receiver audio."""
+"""Transient, read-only FT8 comparison. Selective RX recording requires explicit local opt-in."""
 import asyncio
 from collections import deque
 import hashlib
+import secrets
 from functools import partial
 
 from pathlib import Path
@@ -11,7 +12,7 @@ import time
 import aiohttp
 from aiohttp import web
 import numpy as np
-from . import onboard
+from . import onboard, trial, monitor_archive
 from deepft8.x6200 import listen
 from deepft8.decoder import refine
 from deepft8.decoder import reception
@@ -66,6 +67,7 @@ def timed(fn, x):
 
 
 async def pair(epoch, audio, dial):
+    holdout = secrets.randbelow(4) == 0
     x = await asyncio.to_thread(prepare, audio)
     snr = {}
     jobs = [asyncio.to_thread(timed, fn, x) for fn in (partial(tracking.stable, snr=snr), refine.decode)]
@@ -79,11 +81,20 @@ async def pair(epoch, audio, dial):
     d = sum(rounds, [])
     def estimates():
         return {msg: reception.estimate(x, f, t, msg) for f, t, msg in d}
-    deep_snr = await asyncio.to_thread(estimates)
+    # Share D3 work, never reference callsigns. Overlap independent SNR work.
+    deep_snr, experiment = await asyncio.gather(
+        asyncio.to_thread(estimates), asyncio.to_thread(trial.recover, x, d),
+        return_exceptions=True)
+    if isinstance(deep_snr, BaseException):
+        raise deep_snr
+    if isinstance(experiment, BaseException):
+        print('D4 excluded', type(experiment).__name__, flush=True)
+        experiment = None
     snr = deep_snr | snr
     def clean(hits):
         return [[float(f), float(t), m] for f, t, m in hits]
     return dict(epoch=epoch, dial=dial, w=clean(w), d=clean(d), snr=snr, deep_snr=deep_snr,
+                trial=experiment, _pcm=x, _holdout=holdout,
                 ws=ws, ds=ds, sha256=hashlib.sha256(x).hexdigest())
 
 
@@ -96,6 +107,8 @@ class Monitor:
         self.errors = self.dropped = self.last_offer = 0
         self.tx_gap = False
         self.dial = None
+        self.store = trial.Store(monitor_archive.ROOT / 'd4')
+        self.capture_errors = 0
         self.feed = onboard.Feed()
         self.cache = {}
         self.lock = asyncio.Lock()
@@ -192,6 +205,20 @@ class Monitor:
                 row['x'] = self.feed.take(row['epoch'], row['dial'])
                 if row['x'] is not None:
                     row['matrix'] = onboard.matrix(row)
+                pcm = row.pop('_pcm', None)
+                holdout = row.pop('_holdout', False)
+                if row.get('trial') is not None:
+                    row['experiment'] = trial.record(row)
+                    if (self.store.root / 'enable').is_file():
+                        try:
+                            tags = [] if holdout else trial.reasons(row, list(self.history)[-8:])
+                            if holdout or tags:
+                                saved = await asyncio.to_thread(self.store.save, row, pcm, holdout)
+                                if saved:
+                                    row['experiment'].update(file=saved, reasons=tags)
+                        except (OSError, ValueError) as exc:
+                            self.capture_errors += 1
+                            print('Recording skipped', type(exc).__name__, flush=True)
                 self.history.append(row)
                 print(row['epoch'], len(row['w']), len(row['d']), row['lag'], flush=True)
             except Exception as exc:
@@ -213,6 +240,7 @@ class Monitor:
                 rows = [r for r in self.history if r['epoch']+15 > cutoff]
                 self.cache[value] = key, await asyncio.to_thread(onboard.summarize, rows)
             payload = dict(self.cache[value][1], now=now, started=self.started, onboard=self.feed.status,
+                           captureErrors=self.capture_errors,
                            last=last.get('epoch'), dial=self.dial, status=self.status,
                            errors=self.errors, dropped=self.dropped, queue=self.queue.qsize(),
                            ws=last.get('ws'), ds=last.get('ds'), lag=last.get('lag'))

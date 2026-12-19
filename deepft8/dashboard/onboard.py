@@ -139,4 +139,6 @@ def summarize(rows):
     summary['three'] = dict(slots=slots, counts=counts, only=only, shared=shared,
                             n=len(observed), repeat=[sum(k in s for s in observed) for k in 'XWD'],
                             groups=sorted(trails, key=lambda g: -g['last'])[:50])
+    from . import trial
+    summary['four'] = trial.summarize(rows, recent)
     return summary
