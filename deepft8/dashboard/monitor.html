@@ -9,17 +9,18 @@
 #traffic td:nth-child(2){font-weight:600}
 #trafficStatus{display:inline}
 #traffic [hidden]{display:none}
-</style></head><body><main><header class="top"><div class="brand"><div class="logo" aria-hidden="true">OB</div><div><div class="eyebrow">OpenBridge / field monitor</div><h1>FT8 decoder comparison</h1><div class="sub">Receive only · X6200 / WSJT-X MT / DeepFT8 D3 + D4.1 trial</div></div></div><div id="state" class="state stale" role="status" aria-live="polite"><i class="dot"></i><span id="stateText">Connecting…</span></div></header>
+</style></head><body><main><header class="top"><div class="brand"><div class="logo" aria-hidden="true">OB</div><div><div class="eyebrow">OpenBridge / field monitor</div><h1>FT8 decoder comparison</h1><div class="sub">Receive only · X6200 / WSJT-X MT / DeepFT8 D3 + D5 trial</div></div></div><div id="state" class="state stale" role="status" aria-live="polite"><i class="dot"></i><span id="stateText">Connecting…</span></div></header>
 <div class="toolbar"><div class="controls"><label class="label" for="minutes">Window</label><select id="minutes" aria-label="Time window"><option value="0">Full session · max 24h</option><option value="15">Last 15 min</option><option value="60">Last 60 min</option></select><input id="search" type="search" placeholder="Filter CQ text or dial…" aria-label="Search CQ text or dial"></div><div id="updated" class="updated">Waiting for first sample</div></div>
 <section class="panel" style="margin-bottom:12px">
-  <div class="panel-head"><h2>Four-way comparison · D4.1 experimental</h2><span id="radioHealth" class="hint" role="status"></span></div>
+  <div class="panel-head"><h2>Four-way comparison · D5 experimental</h2><span id="radioHealth" class="hint" role="status"></span></div>
+  <p class="repeat-note" id="d5Comparison"></p>
   <div class="table-wrap"><table><thead><tr><th>Decoder</th><th>Messages</th><th>Exclusive</th><th>Repeat CQ coverage</th></tr></thead><tbody id="threeStats"></tbody></table></div>
   <p class="repeat-note" id="matched"></p>
   <p class="repeat-note" id="trialStatus"></p>
-  <details><summary style="cursor:pointer">Repeat CQ trails · X = X6200, W = WSJT-X, D = D3, E = D4.1</summary>
+  <details><summary style="cursor:pointer">Repeat CQ trails · X = X6200, W = WSJT-X, D = D3, E = D5</summary>
     <div class="table-wrap"><table><thead><tr><th>CQ</th><th>Hz</th><th>Oldest → newest</th></tr></thead><tbody id="radioCqs"></tbody></table></div>
   </details>
-  <p class="repeat-note">D4.1 checks late decodes against the waveform before a blind residual search. ≈ match indicates a likely callsign display difference, not a confirmed identity. Keep the radio on Show: All. Missing radio slots are excluded, not scored as zero. Same UTC slot and dial · 100–3,000 Hz · one count per message text.</p>
+  <p class="repeat-note">D5 keeps D4.1 results and searches again after suppressing interference. ≈ match indicates a likely callsign display difference, not a confirmed identity. Keep the radio on Show: All. Missing radio slots are excluded from four-way totals, not scored as zero. Same UTC slot and dial · 100–3,000 Hz · one count per message text.</p>
 </section>
 <h2>Software pair · all paired slots</h2>
 <section class="grid" aria-label="Running comparison statistics"><article class="card"><div class="label">Paired slots</div><div class="metric cyan" id="slots">—</div></article><article class="card"><div class="label">DeepFT8 wins</div><div class="metric amber" id="wins">—</div></article><article class="card"><div class="label">Ties</div><div class="metric" id="ties">—</div></article><article class="card"><div class="label">WSJT-X wins</div><div class="metric" id="losses">—</div></article><article class="card"><div class="label">WSJT-X only</div><div class="metric" id="wOnly">—</div></article><article class="card"><div class="label">DeepFT8 only</div><div class="metric" id="dOnly">—</div></article></section>
@@ -44,11 +45,11 @@
 <p class="repeat-note">Matching CQ text, dial and slot parity · within 5 Hz · up to 120 s apart. W = WSJT-X only, D = DeepFT8 only, B = both. Coverage includes B for each decoder. Only CQs heard by at least one decoder count.</p>
 <div class="table-wrap"><table><thead><tr><th>CQ / dial</th><th>Observed</th><th>WSJT-X / Deep / shared</th><th>Agreement</th><th>Trail · oldest → newest</th><th>Latest</th></tr></thead><tbody id="cqRows"></tbody></table><div id="cqEmpty" class="empty">No repeated CQ observations in this window.</div></div></section>
 <section class="panel"><div class="panel-head"><h2>Session health</h2><span class="hint" id="sessionAge">—</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><article class="card"><div class="label">Receiver</div><div class="metric" style="font-size:18px" id="dial">—</div></article><article class="card"><div class="label">Queue</div><div class="metric" id="queue">—</div></article><article class="card"><div class="label">Dropped</div><div class="metric red" id="dropped">—</div></article><article class="card"><div class="label">Errors</div><div class="metric" id="errors">—</div></article><article class="card"><div class="label">WSJT-X latest</div><div class="metric" style="font-size:17px" id="ws">—</div></article><article class="card"><div class="label">DeepFT8 latest</div><div class="metric" style="font-size:17px" id="ds">—</div></article></div><div class="foot">Last paired <b id="last">—</b> · decoder lag <b id="lag">—</b><br>Counts summarize paired observations, not verified transmissions.</div></section></div>
-<section class="panel" style="margin-top:12px"><div class="panel-head"><h2>Recent paired slots</h2><span class="hint">Newest first · select a slot to inspect its decoded hits</span></div><div class="recent-layout"><div class="table-wrap"><table><thead><tr><th>UTC slot</th><th>X</th><th>W</th><th>D</th><th>D4.1</th></tr></thead><tbody id="recentRows"></tbody></table><div id="recentEmpty" class="empty">No paired slots in this window.</div></div><div><div class="label" style="margin:3px 0 10px">Selected slot detail · RX SNR</div>
-<div style="color:var(--muted);font-size:12px;margin-bottom:10px">RX SNR · ≈ DeepFT8 estimate · — not decoded · X or D4.1 unavailable when slot shows —</div>
+<section class="panel" style="margin-top:12px"><div class="panel-head"><h2>Recent paired slots</h2><span class="hint">Newest first · select a slot to inspect its decoded hits</span></div><div class="recent-layout"><div class="table-wrap"><table><thead><tr><th>UTC slot</th><th>X</th><th>W</th><th>D</th><th>D5</th></tr></thead><tbody id="recentRows"></tbody></table><div id="recentEmpty" class="empty">No paired slots in this window.</div></div><div><div class="label" style="margin:3px 0 10px">Selected slot detail · RX SNR</div>
+<div style="color:var(--muted);font-size:12px;margin-bottom:10px">RX SNR · ≈ DeepFT8 estimate · — not decoded · X or D5 unavailable when slot shows —</div>
 <div id="details" class="hits" style="overflow:auto;display:block"><div class="empty">Select a recent slot.</div></div></div></div></section><div class="foot">Times are UTC. Refreshes every 3 seconds. Filter changes redraw the buffered sample; they do not reconnect.</div></main><script>
 (()=>{'use strict';const $=id=>document.getElementById(id);
-const names = {X:'X6200', W:'WSJT-X', D:'D3', E:'D4.1 trial'};
+const names = {X:'X6200', W:'WSJT-X', D:'D3', E:'D5 trial'};
 function tableRow(parent, values) {
   const tr = document.createElement('tr');
   for (const v of values) {
@@ -67,7 +68,9 @@ function levelFor(h, key) {
 function drawThree(t) {
   set('radioHealth', `X6200 · ${data.onboard}`);
   set('matched', `${num(t.slots)} of ${num(data.slots)} slots matched · ${num(t.shared)} messages heard by all four · ${num(t.aliases)} likely display matches`);
-  set('trialStatus', `D4.1 net ${num(t.counts[3]-t.counts[2])} vs D3 · ${num(t.recovered)} also heard by WSJT-X · median retry ${t.seconds??'—'} s · ${t.failed} failed trials · ${data.captureErrors} recording errors`);
+  const c = t.comparison;
+  set('d5Comparison', `Software only · ${num(c.slots)} slots · D4.1 ${num(c.d41)} → D5 ${num(c.d5)} (+${num(c.d5-c.d41)})`);
+  set('trialStatus', `D5 net ${num(t.counts[3]-t.counts[2])} vs D3 · ${num(t.recovered)} also heard by WSJT-X · median retry ${t.seconds??'—'} s · ${t.failed} failed trials · ${data.captureErrors} recording errors`);
   $('threeStats').replaceChildren();
   Object.values(names).forEach((name,i)=>{
     const coverage = t.n ? `${num(t.repeat[i])} / ${num(t.n)} · ${(100*t.repeat[i]/t.n).toFixed(1)}%` : '—';

@@ -90,13 +90,13 @@ async def pair(epoch, audio, dial):
     if isinstance(deep_snr, BaseException):
         raise deep_snr
     if isinstance(experiment, BaseException):
-        print('D4.1 excluded', type(experiment).__name__, flush=True)
+        print('D5 excluded', type(experiment).__name__, flush=True)
         experiment = None
     snr = deep_snr | snr
     def clean(hits):
         return [[float(f), float(t), m] for f, t, m in hits]
     if experiment is not None:
-        experiment.update(version='D4.1', verified=clean(verified))
+        experiment.update(version='D5', verified=clean(verified))
         for f, t, msg in verified:
             if original.get(msg) != (f, t, msg):
                 experiment['levels'][msg] = reception.estimate(x, f, t, msg)
@@ -246,7 +246,7 @@ class Monitor:
             if self.cache.get(value, (None,))[0] != key:
                 rows = [r for r in self.history if r['epoch']+15 > cutoff]
                 self.cache[value] = key, await asyncio.to_thread(onboard.summarize, rows)
-            payload = dict(self.cache[value][1], now=now, decoder='D4.1', started=self.started, onboard=self.feed.status,
+            payload = dict(self.cache[value][1], now=now, decoder='D5', started=self.started, onboard=self.feed.status,
                            captureErrors=self.capture_errors,
                            last=last.get('epoch'), dial=self.dial, status=self.status,
                            errors=self.errors, dropped=self.dropped, queue=self.queue.qsize(),

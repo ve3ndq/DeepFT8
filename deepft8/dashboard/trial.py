@@ -1,4 +1,4 @@
-"""Blind D4 residual trial; reference data is used only for scoring and sampling."""
+"""Blind residual trial; reference data is used only for scoring and sampling."""
 from collections import defaultdict
 import fcntl
 import hashlib
@@ -11,19 +11,25 @@ import time
 import wave
 
 from deepft8.decoder import reception
-from deepft8.research import residual_pass
+from deepft8.research import d5_interference, residual_pass
 from . import cqstats
 
 
 def recover(x, baseline):
     start = time.monotonic()
     added, removed = residual_pass.extra(x, baseline, 25)
-    # Multiple peaks may decode the same payload. Preserve the first observation.
-    unique = {}
-    for f, t, text in added:
-        unique.setdefault(text, [float(f), float(t), text])
-    levels = {m: reception.estimate(x, f, t, m) for f, t, m in unique.values()}
-    return dict(extra=list(unique.values()), levels=levels, removed=removed,
+    # Keep the complete D4.1 pass for subtraction, just as in the frozen benchmark.
+    base = baseline + added
+    residual, _ = d5_interference.peel.subtract(x, residual_pass.templates(base))
+    limited = d5_interference.retry(d5_interference.suppress(residual),
+                                    d5_interference.tracking.texts(base), 32)
+
+    def clean(hits):
+        return [[float(f), float(t), m] for f, t, m in hits]
+
+    levels = {m: reception.estimate(x, f, t, m) for f, t, m in added + limited}
+    return dict(d41=clean(base), limited=clean(limited), extra=clean(added + limited),
+                levels=levels, removed=removed,
                 seconds=round(time.monotonic() - start, 4))
 
 
@@ -92,6 +98,7 @@ def summarize(rows, recent):
     counts, only = [0]*4, [0]*4
     active, groups = defaultdict(list), []
     slots = shared = aliases = recovered = failed = 0
+    comparison = dict(slots=0, d41=0, d5=0)
     durations = []
     for row in rows:
         if row.get('trial') is None:
@@ -101,6 +108,10 @@ def summarize(rows, recent):
         if row['epoch'] in recent:
             recent[row['epoch']]['trial'] = item
         durations.append(item['seconds'])
+        if item.get('version') == 'D5':
+            comparison['slots'] += 1
+            comparison['d41'] += len(cqstats._hits(item['d41']))
+            comparison['d5'] += len(cqstats._hits(item['d41'] + item['limited']))
         if not item['matched']:
             continue
         slots += 1
@@ -116,7 +127,7 @@ def summarize(rows, recent):
     trails = [g for g in groups if len(g['trail']) > 1]
     observed = [s for g in trails for s in g['trail']]
     return dict(slots=slots, counts=counts, only=only, shared=shared, aliases=aliases,
-                recovered=recovered, failed=failed, n=len(observed),
+                recovered=recovered, failed=failed, n=len(observed), comparison=comparison,
                 seconds=round(statistics.median(durations), 3) if durations else None,
                 repeat=[sum(k in s for s in observed) for k in 'XWDE'],
                 groups=sorted(trails, key=lambda g: -g['last'])[:50])

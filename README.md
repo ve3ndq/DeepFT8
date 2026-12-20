@@ -38,7 +38,7 @@ WSJT-X already searches for synchronization patterns, weighs uncertain bits, cor
 3. **Use error correction to revisit uncertain tones.** The [phase tracker](deepft8/decoder/trellis.py) weighs possible phase paths forward and backward through a message. Feedback from FT8's low-density parity-check (LDPC) decoder helps it reconsider ambiguous tones. [Ordered-statistics decoding](native/ordered.c) also tests small changes to a reliability-ranked set of bits. The message checksum remains a check, not proof of reception.
 4. **Subtract and search again.** [Waveform reconstruction](deepft8/decoder/waveform.py) preserves the decoded bits, even when a callsign is shown only as a hash. [Subtraction](deepft8/decoder/peel.py) fits the signal to the recording, including changes in strength and phase. Searching the remaining audio from scratch can uncover a second station that never made the first candidate list.
 
-The rescue pass can test the generic `CQ` prefix, but does not supply a station identity. Repeat-CQ statistics are for evaluation, not an input to D3. The live dashboard compares the X6200, WSJT-X, D3 and [D4.1](docs/D41.md). D4.1 checks waveform evidence for late ordered-statistics decodes before a residual search. The benchmarks below describe D3, not D4.1.
+The rescue pass can test the generic `CQ` prefix, but does not supply a station identity. Repeat-CQ statistics are for evaluation, not an input to D3. The [live dashboard](docs/MONITOR.md) compares the X6200, WSJT-X, D3 and [D5](docs/D5-interference.md). D5 keeps [D4.1](docs/D41.md) as a same-audio baseline, suppresses strong interference and searches for additional messages. The CLI and benchmarks below still describe D3.
 
 ## What the tests showed
 

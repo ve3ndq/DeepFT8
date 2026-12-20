@@ -14,7 +14,7 @@ def test_verified_matrix_not_superset():
                trial=dict(version='D4.1', verified=[], extra=[[600, .4, 'CQ W1ABC EM20']], levels={}))
     assert [h['source'] for h in trial.matrix(row)] == ['D', 'E']
     html = Path(monitor.__file__).with_name('monitor.html').read_text()
-    assert 'D4.1' in html and 'h.version' in html
+    assert 'D4.1' in html and 'h.version' in html and 'D5' in html
 
 
 def test_live_rejects_known_false_but_keeps_d3(monkeypatch):
@@ -27,7 +27,7 @@ def test_live_rejects_known_false_but_keeps_d3(monkeypatch):
     monkeypatch.setattr(tracking, 'stable', lambda x, snr: [])
     pair = asyncio.run(monitor.pair(15, b'', 14074000))
     assert pair['d'] == row['d']
-    assert pair['trial']['version'] == 'D4.1'
+    assert pair['trial']['version'] == 'D5'
     assert pair['trial']['verified'] == pair['trial']['extra'] == []
 
 
@@ -39,3 +39,27 @@ def test_shared_pass_matches_standalone():
     from deepft8.decoder import refine
     assert list(raw.values()) == sum(refine.decode(x), [])
     assert verified == integrity.decode(x)[0]
+
+
+def test_live_d5_matches_frozen_decoder(monkeypatch):
+    from deepft8.research import d5_bench
+    x = bench.prepare(Path('vendor/ft8_lib/test/wav/20m_busy/test_07.wav'))
+    expected = d5_bench.decode(x)
+    monkeypatch.setattr(monitor, 'prepare', lambda _: x)
+    monkeypatch.setattr(tracking, 'stable', lambda x, snr: [])
+    pair = asyncio.run(monitor.pair(15, b'', 14074000))
+    result = pair['trial']
+    assert result['version'] == 'D5'
+    assert result['d41'] == list(map(list, expected['base']))
+    assert result['limited'] == list(map(list, expected['limited']))
+    assert result['verified'] + result['extra'] == result['d41'] + result['limited']
+
+
+def test_d5_comparison_without_radio():
+    a, b = [400, .5, 'CQ K1ABC FN42'], [600, .4, 'CQ W1ABC EM20']
+    row = dict(epoch=15, x=None, w=[], d=[], lag=5, sha256='a'*64,
+               trial=dict(version='D5', d41=[a], verified=[a], extra=[b], limited=[b],
+                          levels={}, seconds=1))
+    summary = trial.summarize([row, dict(row, trial=None)], {})
+    assert summary['slots'] == 0
+    assert summary['comparison'] == dict(slots=1, d41=1, d5=2)
