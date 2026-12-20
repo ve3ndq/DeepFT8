@@ -14,7 +14,7 @@ def test_verified_matrix_not_superset():
                trial=dict(version='D4.1', verified=[], extra=[[600, .4, 'CQ W1ABC EM20']], levels={}))
     assert [h['source'] for h in trial.matrix(row)] == ['D', 'E']
     html = Path(monitor.__file__).with_name('monitor.html').read_text()
-    assert 'D4.1' in html and 'h.version' in html and 'D5' in html
+    assert 'D6.3' in html and 'h.version' in html and 'D5' in html
 
 
 def test_live_rejects_known_false_but_keeps_d3(monkeypatch):
@@ -27,7 +27,7 @@ def test_live_rejects_known_false_but_keeps_d3(monkeypatch):
     monkeypatch.setattr(tracking, 'stable', lambda x, snr: [])
     pair = asyncio.run(monitor.pair(15, b'', 14074000))
     assert pair['d'] == row['d']
-    assert pair['trial']['version'] == 'D5'
+    assert pair['trial']['version'] == 'D6.3'
     assert pair['trial']['verified'] == pair['trial']['extra'] == []
 
 
@@ -41,18 +41,17 @@ def test_shared_pass_matches_standalone():
     assert verified == integrity.decode(x)[0]
 
 
-def test_live_d5_matches_frozen_decoder(monkeypatch):
-    from deepft8.research import d5_bench
+def test_live_d63_matches_standalone(monkeypatch):
+    from deepft8.research import d63
     x = bench.prepare(Path('vendor/ft8_lib/test/wav/20m_busy/test_07.wav'))
-    expected = d5_bench.decode(x)
+    baseline, edges, checks, doubles = d63.decode(x)
     monkeypatch.setattr(monitor, 'prepare', lambda _: x)
     monkeypatch.setattr(tracking, 'stable', lambda x, snr: [])
     pair = asyncio.run(monitor.pair(15, b'', 14074000))
     result = pair['trial']
-    assert result['version'] == 'D5'
-    assert result['d41'] == list(map(list, expected['base']))
-    assert result['limited'] == list(map(list, expected['limited']))
-    assert result['verified'] + result['extra'] == result['d41'] + result['limited']
+    assert result['version'] == 'D6.3'
+    assert result['d41'] + result['limited'] == list(map(list, baseline))
+    assert result['verified'] + result['extra'] == list(map(list, baseline + edges + checks + doubles))
 
 
 def test_d5_comparison_without_radio():
@@ -63,3 +62,7 @@ def test_d5_comparison_without_radio():
     summary = trial.summarize([row, dict(row, trial=None)], {})
     assert summary['slots'] == 0
     assert summary['comparison'] == dict(slots=1, d41=1, d5=2)
+    assert isinstance(row['trial'], dict)
+    row['trial'].update(version='D6.3', limited=[], extra=[b])
+    summary = trial.summarize([row, dict(row, trial=None)], {})
+    assert summary['comparison'] == dict(slots=1, d41=1, d5=1, d63=2, gained=1, lost=0)

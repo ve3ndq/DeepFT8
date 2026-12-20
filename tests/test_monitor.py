@@ -69,7 +69,7 @@ def test_pair(monkeypatch):
     with wave.open(str(path)) as wav:
         audio = wav.readframes(wav.getnframes())
     hashes = []
-    def check(x, *, snr=None, original=None):
+    def check(x, *, snr=None, original=None, rejected=None):
         hashes.append(hashlib.sha256(x).hexdigest())
         assert not x.flags.writeable
         return []

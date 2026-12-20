@@ -58,13 +58,15 @@ def score(z, frame):
     return Evidence(data, sync, coherence, structure(frame))
 
 
-def baseline(x, audit=None, *, original=None):
+def baseline(x, audit=None, *, original=None, rejected=None):
     """Return filtered hits, optionally collecting unfiltered D3 in original."""
     from dataclasses import asdict
     from . import refine
 
     def verify(stage, z, frame, cq):
         evidence = score(z, frame)
+        if rejected is not None and not evidence.accept:
+            rejected(z, frame, evidence)
         if audit is not None:
             audit.append(dict(stage=stage, text=str(frame), cq=cq,
                               accepted=evidence.accept, **asdict(evidence)))

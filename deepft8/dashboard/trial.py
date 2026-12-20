@@ -11,11 +11,11 @@ import time
 import wave
 
 from deepft8.decoder import reception
-from deepft8.research import d5_interference, residual_pass
+from deepft8.research import d5_interference, d61, d63, residual_pass
 from . import cqstats
 
 
-def recover(x, baseline):
+def recover(x, baseline, checks, original):
     start = time.monotonic()
     added, removed = residual_pass.extra(x, baseline, 25)
     # Keep the complete D4.1 pass for subtraction, just as in the frozen benchmark.
@@ -27,8 +27,15 @@ def recover(x, baseline):
     def clean(hits):
         return [[float(f), float(t), m] for f, t, m in hits]
 
-    levels = {m: reception.estimate(x, f, t, m) for f, t, m in added + limited}
-    return dict(d41=clean(base), limited=clean(limited), extra=clean(added + limited),
+    d5 = base + limited
+    edges = d61.extra(x, d5)
+    rechecked = checks.extra(original, d5 + edges)
+    dx = d63.search(x, d5)
+    extra = added + limited + edges + rechecked + dx
+    levels = {m: reception.estimate(x, f, t, m) for f, t, m in extra}
+    return dict(d41=clean(base), limited=clean(limited), extra=clean(extra),
+                edges=clean(edges), rechecked=clean(rechecked), dx=clean(dx),
+                fox=[m.hash10 for _, _, m in dx],
                 levels=levels, removed=removed,
                 seconds=round(time.monotonic() - start, 4))
 
@@ -108,10 +115,16 @@ def summarize(rows, recent):
         if row['epoch'] in recent:
             recent[row['epoch']]['trial'] = item
         durations.append(item['seconds'])
-        if item.get('version') == 'D5':
+        if item.get('version') in ('D5', 'D6.3'):
             comparison['slots'] += 1
             comparison['d41'] += len(cqstats._hits(item['d41']))
-            comparison['d5'] += len(cqstats._hits(item['d41'] + item['limited']))
+            previous = cqstats._hits(item['d41'] + item['limited']).keys()
+            comparison['d5'] += len(previous)
+            if item['version'] == 'D6.3':
+                current = cqstats._hits(item['verified'] + item['extra']).keys()
+                for key, hits in [('d63', current), ('gained', current - previous),
+                                  ('lost', previous - current)]:
+                    comparison[key] = comparison.get(key, 0) + len(hits)
         if not item['matched']:
             continue
         slots += 1

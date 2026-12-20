@@ -34,7 +34,7 @@ def test_pair_to_detail(monkeypatch):
         return [(500,.5,'CQ W1ABC FN20'),(800,.5,'K1ABC W9XYZ -17')]
     monkeypatch.setattr(monitor, 'prepare', lambda _: x)
     monkeypatch.setattr(monitor.tracking, 'stable', reference)
-    def baseline(_, *, original):
+    def baseline(_, *, original, rejected=None):
         hits = [(801, .5, 'K1ABC W9XYZ -17'), (1250, .5, waveform.Frame(text, deep.encode(text)))]
         original.update((hit[2], hit) for hit in hits)
         return hits

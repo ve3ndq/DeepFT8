@@ -18,6 +18,7 @@ from deepft8.decoder import integrity
 from deepft8.decoder import reception
 from deepft8.x6200 import rx
 from deepft8.decoder import tracking
+from deepft8.research import d62
 
 
 class Halt(Exception):
@@ -71,8 +72,10 @@ async def pair(epoch, audio, dial):
     x = await asyncio.to_thread(prepare, audio)
     snr = {}
     original = {}
+    checks = d62.Rechecks()
     jobs = [asyncio.to_thread(timed, fn, x) for fn in (
-        partial(tracking.stable, snr=snr), partial(integrity.baseline, original=original))]
+        partial(tracking.stable, snr=snr),
+        partial(integrity.baseline, original=original, rejected=checks.observe))]
     results = await asyncio.gather(*jobs, return_exceptions=True)
     def checked(result):
         if isinstance(result, BaseException):
@@ -85,18 +88,18 @@ async def pair(epoch, audio, dial):
         return {msg: reception.estimate(x, f, t, msg) for f, t, msg in d}
     # Share D3 work, never reference callsigns. Overlap independent SNR work.
     deep_snr, experiment = await asyncio.gather(
-        asyncio.to_thread(estimates), asyncio.to_thread(trial.recover, x, verified),
+        asyncio.to_thread(estimates), asyncio.to_thread(trial.recover, x, verified, checks, original),
         return_exceptions=True)
     if isinstance(deep_snr, BaseException):
         raise deep_snr
     if isinstance(experiment, BaseException):
-        print('D5 excluded', type(experiment).__name__, flush=True)
+        print('D6.3 excluded', type(experiment).__name__, flush=True)
         experiment = None
     snr = deep_snr | snr
     def clean(hits):
         return [[float(f), float(t), m] for f, t, m in hits]
     if experiment is not None:
-        experiment.update(version='D5', verified=clean(verified))
+        experiment.update(version='D6.3', verified=clean(verified))
         for f, t, msg in verified:
             if original.get(msg) != (f, t, msg):
                 experiment['levels'][msg] = reception.estimate(x, f, t, msg)
@@ -246,7 +249,7 @@ class Monitor:
             if self.cache.get(value, (None,))[0] != key:
                 rows = [r for r in self.history if r['epoch']+15 > cutoff]
                 self.cache[value] = key, await asyncio.to_thread(onboard.summarize, rows)
-            payload = dict(self.cache[value][1], now=now, decoder='D5', started=self.started, onboard=self.feed.status,
+            payload = dict(self.cache[value][1], now=now, decoder='D6.3', started=self.started, onboard=self.feed.status,
                            captureErrors=self.capture_errors,
                            last=last.get('epoch'), dial=self.dial, status=self.status,
                            errors=self.errors, dropped=self.dropped, queue=self.queue.qsize(),
