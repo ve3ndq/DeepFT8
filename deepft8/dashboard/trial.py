@@ -86,6 +86,7 @@ def matrix(row):
             h['source'] += 'E'
     hits = reconcile(hits)
     for h in hits:
+        h['baseline_version'] = trial.get('baseline_version', 'D7.1' if trial.get('version') == 'D8' else 'D3')
         if 'E' in h['source']:
             h['version'] = trial.get('version', 'D4')
     return sorted(hits, key=lambda h: (h['hz'], h['text']))
@@ -96,6 +97,7 @@ def record(row):
     missed = {h['text'] for h in hits if 'W' in h['source'] and 'D' not in h['source']
               and 'alias' not in h and '<' not in h['text']}
     return dict(row['trial'], matrix=hits, matched=row.get('x') is not None,
+                baseline_version='D7.1' if row['trial'].get('version') == 'D8' else 'D3',
                 baseline=sorted(cqstats._hits(row['d'])),
                 misses=[h for h in row['w'] if cqstats._payload(h[2]) in missed and 100 <= h[0] <= 3000],
                 sha256=row['sha256'], lag=row['lag'])
@@ -115,6 +117,17 @@ def summarize(rows, recent):
         if row['epoch'] in recent:
             recent[row['epoch']]['trial'] = item
         durations.append(item['seconds'])
+        if item.get('version') == 'D8':
+            if 'd8' not in comparison:
+                comparison = dict(slots=0, d63=0, d71=0, d8=0, gained=0, lost=0)
+            previous = cqstats._hits(item['verified']).keys()
+            current = cqstats._hits(item['verified'] + item['extra']).keys()
+            comparison['slots'] += 1
+            comparison['d63'] += len(cqstats._hits(item['d63']))
+            comparison['d71'] += len(previous)
+            comparison['d8'] += len(current)
+            comparison['gained'] += len(current - previous)
+            comparison['lost'] += len(previous - current)
         if item.get('version') in ('D5', 'D6.3'):
             comparison['slots'] += 1
             comparison['d41'] += len(cqstats._hits(item['d41']))
@@ -183,7 +196,7 @@ def reasons(row, history):
     for h in hits:
         s = h['source']
         if 'W' in s and 'D' not in s:
-            tags.add('D3 miss')
+            tags.add(row['experiment'].get('baseline_version', 'D3') + ' miss')
         if s == 'X':
             tags.add('radio only')
         if s in ('DE', 'E') and row['experiment']['matched']:

@@ -18,7 +18,7 @@ from deepft8.decoder import integrity
 from deepft8.decoder import reception
 from deepft8.x6200 import rx
 from deepft8.decoder import tracking
-from deepft8.research import d62
+from deepft8.research import d62, d8
 
 
 class Halt(Exception):
@@ -108,6 +108,39 @@ async def pair(epoch, audio, dial):
                 ws=ws, ds=ds, sha256=hashlib.sha256(x).hexdigest())
 
 
+async def live_pair(epoch, audio, dial, combiner):
+    holdout = secrets.randbelow(4) == 0
+    x = await asyncio.to_thread(prepare, audio)
+    snr = {}
+
+    def software():
+        start = time.monotonic()
+        base, retry, extra = combiner.decode(epoch, dial, x)
+        elapsed = time.monotonic() - start
+        levels = {m: reception.estimate(x, f, t, m) for f, t, m in base + retry + extra}
+        return base, retry, extra, levels, elapsed
+
+    # Wait for both threads even on failure: never overlap updates to the
+    # rolling two-slot state or score a failed trial as a silent slot.
+    results = await asyncio.gather(
+        asyncio.to_thread(timed, partial(tracking.stable, snr=snr), x),
+        asyncio.to_thread(software), return_exceptions=True)
+    for result in results:
+        if isinstance(result, BaseException):
+            combiner.reset()
+            raise result
+    w, ws = results[0]
+    base, retry, extra, levels, ds = results[1]
+    single = base + retry
+    experiment = dict(version='D8', baseline_version='D7.1', d63=base,
+                      verified=single, extra=extra, levels=levels, seconds=round(ds, 3),
+                      fox=[m.hash10 for _, _, m in base if hasattr(m, 'hash10')])
+    return dict(epoch=epoch, dial=dial, w=w, d=single, snr=levels | snr,
+                deep_snr=levels, trial=experiment, ws=ws, ds=round(ds, 3),
+                _pcm=x, _holdout=holdout,
+                sha256=hashlib.sha256(x).hexdigest())
+
+
 class Monitor:
     def __init__(self):
         self.started = int(time.time())
@@ -117,6 +150,7 @@ class Monitor:
         self.errors = self.dropped = self.last_offer = 0
         self.tx_gap = False
         self.dial = None
+        self.combiner = d8.Combiner()
         self.store = trial.Store(monitor_archive.ROOT / 'd4')
         self.capture_errors = 0
         self.feed = onboard.Feed()
@@ -158,6 +192,7 @@ class Monitor:
                     ready = radio.update(msg.data)
                     if radio.saw_tx:
                         frame = None
+                        self.combiner = d8.Combiner()
                         self.tx_gap = True
                         self.status = 'TX · waiting for RX'
                         if radio.receiving:
@@ -202,6 +237,7 @@ class Monitor:
                     self.status = 'Invalid stream · stopped'
                     return
                 except (aiohttp.ClientError, OSError, TimeoutError) as exc:
+                    self.combiner = d8.Combiner()
                     self.errors += 1
                     self.status = 'Reconnecting · '+type(exc).__name__
                     await asyncio.sleep(5)
@@ -210,28 +246,28 @@ class Monitor:
         while True:
             item = await self.queue.get()
             try:
-                row = await pair(*item)
+                row = await live_pair(*item, self.combiner)
                 row['lag'] = round(time.time()-row['epoch']-15, 3)
                 row['x'] = self.feed.take(row['epoch'], row['dial'])
                 if row['x'] is not None:
                     row['matrix'] = onboard.matrix(row)
-                pcm = row.pop('_pcm', None)
-                holdout = row.pop('_holdout', False)
-                if row.get('trial') is not None:
-                    row['experiment'] = trial.record(row)
-                    if (self.store.root / 'enable').is_file():
-                        try:
-                            tags = [] if holdout else trial.reasons(row, list(self.history)[-8:])
-                            if holdout or tags:
-                                saved = await asyncio.to_thread(self.store.save, row, pcm, holdout)
-                                if saved:
-                                    row['experiment'].update(file=saved, reasons=tags)
-                        except (OSError, ValueError) as exc:
-                            self.capture_errors += 1
-                            print('Recording skipped', type(exc).__name__, flush=True)
+                row['experiment'] = trial.record(row)
+                pcm = row.pop('_pcm')
+                holdout = row.pop('_holdout')
+                if (self.store.root / 'enable').is_file():
+                    try:
+                        tags = [] if holdout else trial.reasons(row, list(self.history)[-8:])
+                        if holdout or tags:
+                            saved = await asyncio.to_thread(self.store.save, row, pcm, holdout)
+                            if saved:
+                                row['experiment'].update(file=saved, reasons=tags)
+                    except (OSError, ValueError) as exc:
+                        self.capture_errors += 1
+                        print('Recording skipped', type(exc).__name__, flush=True)
                 self.history.append(row)
                 print(row['epoch'], len(row['w']), len(row['d']), row['lag'], flush=True)
             except Exception as exc:
+                self.combiner.reset()
                 self.errors += 1
                 print('Pair excluded', item[0], type(exc).__name__, flush=True)
             finally:
@@ -249,7 +285,7 @@ class Monitor:
             if self.cache.get(value, (None,))[0] != key:
                 rows = [r for r in self.history if r['epoch']+15 > cutoff]
                 self.cache[value] = key, await asyncio.to_thread(onboard.summarize, rows)
-            payload = dict(self.cache[value][1], now=now, decoder='D6.3', started=self.started, onboard=self.feed.status,
+            payload = dict(self.cache[value][1], now=now, decoder='D8', baseline='D7.1', started=self.started, onboard=self.feed.status,
                            captureErrors=self.capture_errors,
                            last=last.get('epoch'), dial=self.dial, status=self.status,
                            errors=self.errors, dropped=self.dropped, queue=self.queue.qsize(),

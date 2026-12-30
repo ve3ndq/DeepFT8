@@ -14,7 +14,7 @@ def test_verified_matrix_not_superset():
                trial=dict(version='D4.1', verified=[], extra=[[600, .4, 'CQ W1ABC EM20']], levels={}))
     assert [h['source'] for h in trial.matrix(row)] == ['D', 'E']
     html = Path(monitor.__file__).with_name('monitor.html').read_text()
-    assert 'D6.3' in html and 'h.version' in html and 'D5' in html
+    assert 'D6.3' in html and 'h.version' in html and 'D8' in html
 
 
 def test_live_rejects_known_false_but_keeps_d3(monkeypatch):
